@@ -7,7 +7,7 @@ Page 3D immersive autonome pour le Coin paisible de NYOT.AI.
 - Toucher un des moniteurs permet de choisir une photo. La tour permet de choisir un écran.
 - Toucher la télévision permet de choisir une vidéo qui s'affiche sur son écran.
 - Le sélecteur accepte tout fichier; les vidéos et sons sont lus si le téléphone prend en charge leur codec. MP4 H.264 est le meilleur choix de compatibilité; un fichier très flou ou en 140p reste affiché à sa résolution d'origine.
-- Une ambiance sonore douce est générée dans le navigateur; le bouton de lecture respecte le geste requis par les navigateurs mobiles.
+- Dans l’application NYOT.AI, le bouton lance « Falling Behind » de Laufey depuis le fichier audio local de l’APK. La piste n’est pas publiée sur ce dépôt. Depuis un navigateur externe, le site indique qu’il faut ouvrir le Coin cozy dans NYOT.AI pour écouter le morceau.
 - Le bouton retour envoie un signal à la WebView NYOT.AI pour revenir dans l'application.
 
 ## Déploiement

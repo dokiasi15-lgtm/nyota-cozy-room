@@ -30,8 +30,8 @@ let videoTexture = null;
 let videoObjectUrl = '';
 let toastTimer = 0;
 let mediaDbPromise;
+let nativeTrackPlaying = false;
 let ambienceContext;
-let ambienceNodes = [];
 let tvKind = '';
 let tvAudioUrl = '';
 let tvVideoUrl = '';
@@ -41,48 +41,27 @@ let tvAudioContextSource = null;
 let tvAnalyser = null;
 let tvFrequencyData = null;
 
-async function toggleAmbience() {
-  if (ambienceNodes.length) {
-    ambienceNodes.forEach((node) => { try { node.stop?.(); } catch {} node.disconnect?.(); });
-    ambienceNodes = [];
-    audioIcon.textContent = '▶';
-    document.querySelector('#audio-toggle').setAttribute('aria-label', 'Lancer l’ambiance douce');
-    soundWave.classList.remove('playing');
+function setTrackButton(playing) {
+  nativeTrackPlaying = playing;
+  audioIcon.textContent = playing ? 'Ⅱ' : '▶';
+  document.querySelector('#audio-toggle').setAttribute('aria-label', playing ? 'Mettre Falling Behind en pause' : 'Lancer Falling Behind de Laufey');
+  soundWave.classList.toggle('playing', playing);
+}
+
+function toggleAmbience() {
+  if (!window.ReactNativeWebView) {
+    toast('Lance ce morceau depuis le Coin cozy dans NYOTA.');
     return;
   }
-  try {
-    const AudioContextType = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextType) throw new Error('audio unavailable');
-    ambienceContext ||= new AudioContextType();
-    await ambienceContext.resume();
-    const master = ambienceContext.createGain();
-    master.gain.value = 0.18;
-    master.connect(ambienceContext.destination);
-    const low = ambienceContext.createOscillator();
-    const lowGain = ambienceContext.createGain();
-    low.type = 'sine'; low.frequency.value = 110; lowGain.gain.value = 0.12;
-    low.connect(lowGain).connect(master); low.start();
-    const high = ambienceContext.createOscillator();
-    const highGain = ambienceContext.createGain();
-    high.type = 'sine'; high.frequency.value = 164.81; highGain.gain.value = 0.055;
-    high.connect(highGain).connect(master); high.start();
-    const buffer = ambienceContext.createBuffer(1, ambienceContext.sampleRate * 3, ambienceContext.sampleRate);
-    const channel = buffer.getChannelData(0);
-    let brown = 0;
-    for (let i = 0; i < channel.length; i++) { brown = (brown + 0.018 * (Math.random() * 2 - 1)) / 1.018; channel[i] = brown * 3.2; }
-    const noise = ambienceContext.createBufferSource();
-    const filter = ambienceContext.createBiquadFilter();
-    const noiseGain = ambienceContext.createGain();
-    noise.buffer = buffer; noise.loop = true; filter.type = 'lowpass'; filter.frequency.value = 420; noiseGain.gain.value = 0.24;
-    noise.connect(filter).connect(noiseGain).connect(master); noise.start();
-    ambienceNodes = [low, lowGain, high, highGain, noise, filter, noiseGain, master];
-    audioIcon.textContent = 'Ⅱ';
-    document.querySelector('#audio-toggle').setAttribute('aria-label', 'Mettre l’ambiance en pause');
-    soundWave.classList.add('playing');
-  } catch {
-    toast('L’ambiance sonore n’est pas disponible sur cet appareil.');
-  }
+  const action = nativeTrackPlaying ? 'nyota-cozy-pause-laufey' : 'nyota-cozy-play-laufey';
+  window.ReactNativeWebView.postMessage(action);
+  setTrackButton(!nativeTrackPlaying);
 }
+
+window.addEventListener('nyota-audio-error', () => {
+  setTrackButton(false);
+  toast('Le morceau local n’a pas pu être lancé. Réessaie depuis NYOTA.');
+});
 
 const screenNames = {
   left: 'gaming-room_monitor_screen_landschaft_glow',
