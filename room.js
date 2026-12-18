@@ -70,6 +70,17 @@ const screenNames = {
 const tvScreenName = 'rm10_fernseher_television_screen_glass_x';
 let tvScreenMeshes = [];
 
+function isTelevisionScreen(mesh) {
+  if (!mesh?.isMesh) return false;
+  const objectName = (mesh.name || '').toLowerCase();
+  if (objectName === 'gaming-room_tv_glow' || objectName.includes('television_screen') || objectName.includes('fernseher_television_screen')) return true;
+  const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+  return materials.some((material) => {
+    const name = (material?.name || '').toLowerCase();
+    return name === tvScreenName || name.includes('fernseher_television_screen');
+  });
+}
+
 function toast(message) {
   toastBox.textContent = message;
   toastBox.classList.add('show');
@@ -133,7 +144,7 @@ function screenAspect(mesh) {
 }
 
 function applyTexture(meshes, texture, width, height) {
-  if (!meshes.length) return;
+  if (!meshes.length) return false;
   const aspect = screenAspect(meshes[0]);
   fitTexture(texture, width, height, aspect);
   texture.colorSpace = THREE.SRGBColorSpace;
@@ -149,6 +160,7 @@ function applyTexture(meshes, texture, width, height) {
     });
   });
   loadedTextures.push(texture);
+  return true;
 }
 
 function setPhoto(file, target) {
@@ -175,31 +187,60 @@ function setVideo(file) {
     toast('Choisis un fichier audio ou vidéo.');
     return;
   }
+  if (!tvScreenMeshes.length) {
+    toast('L’écran de la télévision 3D n’a pas été trouvé. Recharge le Coin cozy puis réessaie.');
+    return;
+  }
   const video = document.querySelector('#tv-video');
   const audio = document.querySelector('#tv-audio');
   audio.pause(); audio.removeAttribute('src');
   if (tvAudioUrl) URL.revokeObjectURL(tvAudioUrl);
   if (tvVideoUrl) URL.revokeObjectURL(tvVideoUrl);
+  video.pause();
+  video.onloadeddata = null;
+  video.onerror = null;
   tvVideoUrl = URL.createObjectURL(file);
   videoObjectUrl = tvVideoUrl;
   video.src = tvVideoUrl;
+  video.preload = 'auto';
   video.loop = true;
   video.muted = true;
   video.playsInline = true;
-  video.onloadedmetadata = async () => {
+  video.setAttribute('playsinline', '');
+  video.onloadeddata = async () => {
+    const width = video.videoWidth;
+    const height = video.videoHeight;
+    if (!width || !height) {
+      toast('La vidéo ne fournit pas d’image lisible. Vérifie son codec puis réessaie.');
+      return;
+    }
     videoTexture?.dispose();
     videoTexture = new THREE.VideoTexture(video);
     videoTexture.minFilter = THREE.LinearFilter;
     videoTexture.magFilter = THREE.LinearFilter;
     videoTexture.generateMipmaps = false;
-    applyTexture(tvScreenMeshes, videoTexture, video.videoWidth, video.videoHeight);
+    if (!applyTexture(tvScreenMeshes, videoTexture, width, height)) {
+      videoTexture.dispose();
+      videoTexture = null;
+      video.pause();
+      toast('L’image n’a pas pu être reliée à l’écran de la télévision. Recharge le Coin cozy puis réessaie.');
+      return;
+    }
     document.querySelector('#tv-controls').hidden = false;
     document.querySelector('#tv-label').textContent = file.name || 'Ta vidéo';
     tvKind = 'video';
-    try { await video.play(); document.querySelector('#tv-play').textContent = 'Ⅱ'; toast('Vidéo affichée sur le téléviseur'); }
-    catch { toast('Appuie sur lecture pour démarrer la vidéo.'); }
+    try { await video.play(); document.querySelector('#tv-play').textContent = 'Ⅱ'; toast('Vidéo affichée sur l’écran de la télévision'); }
+    catch { toast('L’image est chargée sur la télévision. Appuie sur ▶ pour lancer la lecture.'); }
   };
-  video.onerror = () => toast('Format ou codec non pris en charge par ce téléphone. Essaie MP4 H.264.');
+  video.onerror = () => {
+    const code = video.error?.code;
+    const details = code === 4
+      ? 'Le codec n’est pas reconnu par Android. Essaie une vidéo H.264 en MP4.'
+      : code === 2
+        ? 'Android n’a pas pu lire ce fichier depuis la galerie. Choisis-en un autre.'
+        : 'Ce fichier vidéo ne peut pas être décodé par ce téléphone.';
+    toast(details);
+  };
   video.load();
 }
 
@@ -325,7 +366,7 @@ function addScene() {
         if (object.name === screenNames.left) screenMeshes.left.push(object);
         if (object.name === screenNames.right) screenMeshes.right.push(object);
         const lowerName = object.name.toLowerCase();
-        if (lowerName.includes('television_screen') || lowerName.includes('fernseher_television_screen')) tvScreenMeshes.push(object);
+        if (isTelevisionScreen(object)) tvScreenMeshes.push(object);
         if (lowerName.includes('television') || lowerName.includes('fernseher') || lowerName.includes('_tv_') || lowerName.includes('pc_tower')) clickable.push(object);
         if (object.name === screenNames.left || object.name === screenNames.right) clickable.push(object);
       });
@@ -342,6 +383,7 @@ function addScene() {
       controls.autoRotateSpeed = 0.22;
       controls.target.set(0, 0, 0);
       controls.update();
+      if (!tvScreenMeshes.length) console.error('TV screen mesh was not found. Expected object gaming-room_tv_glow / material ' + tvScreenName);
       loaderBox.classList.add('done');
       document.querySelector('#hint').style.opacity = '1';
       setTimeout(() => { document.querySelector('#hint').style.opacity = '.65'; }, 5000);
@@ -409,7 +451,7 @@ photoInput.addEventListener('change', async () => {
   }
   photoInput.value = '';
 });
-videoInput.addEventListener('change', async () => { const file = videoInput.files?.[0]; if (file) { await saveMedia('room-video', file).catch(() => toast('Vidéo disponible pour cette session uniquement.')); setVideo(file); } videoInput.value = ''; });
+videoInput.addEventListener('change', () => { const file = videoInput.files?.[0]; if (file) { setVideo(file); void saveMedia('room-video', file).catch(() => toast('Vidéo disponible pour cette session uniquement.')); } videoInput.value = ''; });
 document.querySelector('#media-camera').addEventListener('change', (event) => { setPhoto(event.target.files?.[0], pendingTarget); event.target.value = ''; });
 dialog.querySelectorAll('[data-target]').forEach((button) => button.addEventListener('click', () => { pendingTarget = button.dataset.target; dialog.close(); photoInput.click(); }));
 document.querySelector('#sheet-cancel').addEventListener('click', () => dialog.close());
@@ -429,3 +471,4 @@ document.querySelector('#back').addEventListener('click', () => {
 });
 window.addEventListener('pagehide', () => { cancelAnimationFrame(frame); controls?.dispose(); renderer?.dispose(); ambienceContext?.close(); });
 addScene();
+

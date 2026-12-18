@@ -53,10 +53,10 @@
     <footer class="bottom-note"><span class="leaf">✳</span> Un petit refuge, rien que pour toi.</footer>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <input id="photo-file" type="file" accept="image/*" hidden>
-    <input id="video-file" type="file" accept="*/*" hidden>
+    <input id="video-file" type="file" accept="video/*,audio/*,.mp4,.m4v,.mov,.webm,.3gp,.mkv,.avi,.mpg,.mpeg,.ogv,.ts,.mp3,.m4a,.aac,.wav,.ogg,.flac" hidden>
     <input id="media-camera" type="file" accept="image/*" capture="environment" hidden>
   </main>
-  <video id="tv-video" playsinline loop hidden></video>
+  <video id="tv-video" class="tv-video-source" playsinline loop preload="auto" aria-hidden="true" tabindex="-1"></video>
   <audio id="tv-audio" loop hidden></audio>
   <dialog id="screen-dialog" class="sheet">
     <div class="sheet-handle"></div><p class="sheet-kicker">TON GAMING ROOM</p>
@@ -67,3 +67,4 @@
   <script type="module" src="./room.js"></script>
 </body>
 </html>
+
